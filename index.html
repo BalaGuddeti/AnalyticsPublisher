@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="description" content="A 45-minute Oracle Analytics Cloud Publisher lab. Build a grouped invoice register, render an RTF report, and deliver two PDFs with bursting.">
+<title>Invoice Register Lab | Oracle Analytics Publisher</title>
+<link rel="stylesheet" href="lab.css">
+<script src="lab.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#overview">Skip to lab</a>
+<header class="hero" id="top">
+  <div class="hero-inner">
+    <p class="eyebrow">Oracle Analytics Cloud Publisher</p>
+    <h1>Invoice register<br>hands-on lab</h1>
+    <p class="intro">Build one Finance PDF with invoice subtotals, then burst one PDF per customer from the same report.</p>
+    <a class="start" href="#data-model">Start the lab <span aria-hidden="true">↓</span></a>
+    <span class="duration">45 minutes</span>
+  </div>
+  <div class="hero-outcomes" aria-label="Expected PDF totals">
+    <p>Expected PDF totals</p>
+    <dl><div><dt>Finance register</dt><dd>$420.00</dd></div><div><dt>Customer C100</dt><dd>$270.00</dd></div><div><dt>Customer C200</dt><dd>$150.00</dd></div></dl>
+  </div>
+</header>
+<div class="shell">
+  <aside>
+    <nav aria-label="Lab sections">
+      <p class="nav-heading">Lab sections</p>
+      <a href="#overview">Before you begin</a>
+      <a href="#data-model">1. Create the data model</a>
+      <a href="#groups">2. Build the groups</a>
+      <a href="#report">3. Upload and run the RTF</a>
+      <a href="#bursting">4. Configure bursting</a>
+      <a href="#test">5. Test the burst</a>
+      <a href="#troubleshoot">Troubleshooting</a>
+    </nav>
+    <div class="progress-panel" hidden>
+      <p id="status">0 of 5 steps complete</p>
+      <progress id="progress" aria-labelledby="status" max="5" value="0"></progress>
+    </div>
+  </aside>
+  <main>
+    <section id="overview" aria-labelledby="overview-title">
+      <p class="eyebrow">Before you begin</p>
+      <h2 id="overview-title">Get the files and check access</h2>
+      <p>Use a Publisher sandbox with permission to create data models and reports, access to an Oracle JDBC data source, and a configured email delivery channel. Start with an approved test inbox for both customers. The SQL uses synthetic data from <code>DUAL</code>.</p>
+      <ul class="downloads">
+        <li><a href="invoice-lines.sql" download>Invoice lines <small>SQL</small></a></li>
+        <li><a href="invoice-register-bursting.sql" download>Bursting delivery query <small>SQL</small></a></li>
+        <li><a href="invoice-register-sample.xml" download>Sample report data <small>XML</small></a></li>
+        <li><a href="invoice-register.rtf" download>Invoice register layout <small>RTF</small></a></li>
+      </ul>
+      <p class="note">The Publisher screenshots come from Oracle’s public documentation. They use Oracle’s example data, so follow the field names and settings listed in each lab step.</p>
+    </section>
+
+    <section id="data-model" aria-labelledby="data-title">
+      <p class="eyebrow">Step 1</p><h2 id="data-title">Create the data model</h2>
+      <ol>
+        <li>From Oracle Analytics Cloud, open <strong>Page Menu → Open Classic Home</strong>. Select <strong>New → Data Model</strong> under <strong>Published Reporting</strong>.</li>
+        <li>In the Data Model Editor, open <strong>Data Sets → Diagram → New Data Set → SQL Query</strong>. Set <strong>Name</strong> to <code>Invoice Lines</code>, select your Oracle JDBC data source, and choose <strong>Standard SQL</strong>.</li>
+        <li>Paste <code>invoice-lines.sql</code> and click <strong>OK</strong>. Accept the prompt to create query bind parameters if it appears.</li>
+        <li>In the left pane, select <strong>Parameters</strong>. Create or edit <code>P_START_DATE</code> and <code>P_END_DATE</code>. For both, set <strong>Data Type</strong> and <strong>Parameter Type</strong> to <strong>Date</strong> and <strong>Date Format String</strong> to <code>yyyy-MM-dd</code>.</li>
+        <li>Save as <strong>Monthly Invoice Register DM</strong>. On <strong>Data</strong>, set the dates to <code>2026-06-01</code> and <code>2026-07-01</code>, use a row limit of at least 4, and click <strong>View</strong>. July 1 is the exclusive end date.</li>
+      </ol>
+      <p class="checkpoint"><strong>Checkpoint</strong> The June query returns four invoice lines.</p>
+      <p class="references">Oracle documentation <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acpmr/create-datasets-using-sql-queries.html">Create SQL datasets</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acpmr/add-new-parameter.html">Date parameters</a></p>
+      <label class="check" hidden><input type="checkbox" data-done="model"> Mark data model complete</label>
+    </section>
+
+    <section id="groups" aria-labelledby="groups-title">
+      <p class="eyebrow">Step 2</p><h2 id="groups-title">Build the customer and invoice groups</h2>
+      <h3>Start the customer group</h3>
+      <ol>
+        <li>In <strong>Diagram</strong>, select the <code>CUSTOMER_ID</code> field. Open the gear menu on its field row and choose <strong>Group by</strong>. The parent keeps the key and a new child group holds the remaining fields.</li>
+        <li>In that child group, open the <code>CUSTOMER_NAME</code> field menu. Choose <strong>Move → Move selected elements to Parent Group</strong>.</li>
+      </ol>
+      <figure>
+        <a href="publisher-group-by.png" aria-label="Open the Oracle Publisher Group by screenshot at full size"><img src="publisher-group-by.png" loading="lazy" alt="Oracle Publisher Diagram view with an element action menu open and the Group by command highlighted"></a>
+        <figcaption>Oracle’s example groups by COMPANY. In the lab, open the same menu on CUSTOMER_ID. <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acpmr/create-subgroups.html">Oracle Help Center screenshot source</a></figcaption>
+      </figure>
+      <h3>Add the invoice group and keep the detail lines</h3>
+      <ol>
+        <li>In the customer’s child group, open the <code>INVOICE_ID</code> field menu and choose <strong>Group by</strong>.</li>
+        <li>In the innermost child, move <code>INVOICE_DATE</code> to its parent. Keep <code>LINE_NO</code>, <code>ITEM_DESC</code>, and numeric <code>LINE_AMOUNT</code> in the innermost group.</li>
+        <li>Open <strong>Menu → Properties</strong> on each <em>group header</em>. Set <strong>Group Name</strong> to <code>G_CUSTOMER</code>, <code>G_INVOICE</code>, and <code>G_LINE</code> from outermost to innermost. In <strong>Structure</strong>, verify the <strong>XML Tag Name</strong> column and check that the root is <code>DATA_DS</code>.</li>
+      </ol>
+      <figure>
+        <a href="publisher-group-result.png" aria-label="Open the Oracle Publisher nested group screenshot at full size"><img src="publisher-group-result.png" loading="lazy" alt="Oracle Publisher Diagram and structure showing an outer group and its nested detail group"></a>
+        <figcaption>Oracle’s example shows what the diagram looks like after one group break. Apply the operation twice for customer, invoice, and line. <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acpmr/create-subgroups.html">Oracle Help Center screenshot source</a></figcaption>
+      </figure>
+      <div class="tree">
+        <p>Expected XML structure</p>
+        <pre>DATA_DS
+  G_CUSTOMER
+    CUSTOMER_ID, CUSTOMER_NAME
+    G_INVOICE
+      INVOICE_ID, INVOICE_DATE
+      G_LINE
+        LINE_NO, ITEM_DESC, LINE_AMOUNT</pre>
+      </div>
+      <p>On <strong>Data</strong>, run the same June dates. In <strong>Tree View</strong> expand C100, then INV-1001. Check that the invoice has two <code>G_LINE</code> records. Click <strong>Save As Sample Data</strong> and save the model.</p>
+      <p class="checkpoint"><strong>Checkpoint</strong> The XML has two <code>G_CUSTOMER</code>, three <code>G_INVOICE</code>, and four <code>G_LINE</code> nodes.</p>
+      <p class="references">Oracle documentation <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acpmr/perform-group-level-functions.html">Group properties</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acpmr/test-data-models-generate-sample-data.html">Test and save sample data</a></p>
+      <label class="check" hidden><input type="checkbox" data-done="groups"> Mark grouping complete</label>
+    </section>
+
+    <section id="report" aria-labelledby="report-title">
+      <p class="eyebrow">Step 3</p><h2 id="report-title">Upload the RTF and run the full report</h2>
+      <ol>
+        <li>From the saved model, click <strong>Create Report</strong>. Use the saved data model and choose <strong>Use Report Editor</strong>.</li>
+        <li>Choose <strong>Add New Layout</strong>. Under <strong>Upload or Generate Layout</strong>, select <strong>Upload</strong>.</li>
+        <li>Enter layout name <code>Invoice Register</code>, choose <code>invoice-register.rtf</code>, set <strong>Template Type</strong> to <strong>RTF</strong>, and select <strong>English (United States)</strong>. Click <strong>Upload</strong>, then save as <strong>Monthly Invoice Register</strong>.</li>
+        <li>Open the report in <strong>Report Viewer</strong>. Apply the June dates and view or export PDF.</li>
+      </ol>
+      <figure class="report-preview">
+        <a href="invoice-register-preview.png" aria-label="Open the Finance PDF preview at full size"><img src="invoice-register-preview.png" loading="lazy" alt="Sample Finance invoice register showing three invoice subtotals of 200, 70, and 150 dollars and a report total of 420 dollars"></a>
+        <figcaption>Actual lab RTF rendered with the sample XML in Oracle’s local Publisher engine.</figcaption>
+      </figure>
+      <p class="checkpoint"><strong>Checkpoint</strong> Invoice subtotals are $200.00, $70.00, and $150.00. The report total is $420.00.</p>
+      <p class="references">Oracle documentation <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acpmr/create-reports.html">Create reports</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acpmr/add-layouts-report-definition.html">Upload layouts</a></p>
+      <label class="check" hidden><input type="checkbox" data-done="report"> Mark report preview complete</label>
+    </section>
+
+    <section id="bursting" aria-labelledby="burst-title">
+      <p class="eyebrow">Step 4</p><h2 id="burst-title">Configure customer bursting</h2>
+      <ol>
+        <li>Reopen the data model. In the left pane select <strong>Bursting → Create Bursting</strong>. Enter <code>Invoice Register Email</code>, choose <strong>SQL Query</strong>, and select the same Oracle JDBC data source.</li>
+        <li>Choose <code>CUSTOMER_ID</code> beneath <code>G_CUSTOMER</code> for both <strong>Split By</strong> and <strong>Deliver By</strong>. The expected path is <code>/DATA_DS/G_CUSTOMER/CUSTOMER_ID</code>. Leave <strong>Enable Consolidated Output</strong> unchecked.</li>
+        <li>Paste <code>invoice-register-bursting.sql</code>. Replace the two <code>example.invalid</code> addresses. Set <code>PARAMETER1</code> to your test inbox and <code>PARAMETER3</code> to the configured sender. The query uses the exact layout name <code>Invoice Register</code>, <code>pdf</code> output, and <code>EMAIL</code> delivery. Save the model.</li>
+        <li>Reopen the report for editing. Open <strong>Properties → General</strong>, select <strong>Enable Bursting</strong>, choose <strong>Invoice Register Email</strong>, and save.</li>
+      </ol>
+      <dl class="settings">
+        <div><dt>Split By</dt><dd>One PDF per customer ID</dd></div>
+        <div><dt>Deliver By</dt><dd>Match customer ID to the query’s <code>"KEY"</code></dd></div>
+        <div><dt>PDF attachment</dt><dd><code>PARAMETER6 = 'true'</code></dd></div>
+        <div><dt>Keep job output</dt><dd><code>SAVE_OUTPUT = 'true'</code></dd></div>
+      </dl>
+      <p class="references">Oracle documentation <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acpmr/add-bursting-definition-your-data-model-sql-query.html">Add a bursting definition</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acpmr/define-query-delivery-xml.html">Delivery query fields</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acpmr/configure-report-properties.html">Enable bursting on a report</a></p>
+      <label class="check" hidden><input type="checkbox" data-done="burst"> Mark bursting setup complete</label>
+    </section>
+
+    <section id="test" aria-labelledby="test-title">
+      <p class="eyebrow">Step 5</p><h2 id="test-title">Run one burst and inspect both PDFs</h2>
+      <ol>
+        <li>Open the report. Choose <strong>Actions → Schedule</strong>. On <strong>General</strong>, set <code>2026-06-01</code> and <code>2026-07-01</code>.</li>
+        <li>On <strong>Output</strong>, select <strong>Use Bursting Definition to Determine Output and Delivery Destination</strong>. Publisher will use the SQL delivery settings.</li>
+        <li>On <strong>Schedule</strong>, set <strong>Frequency</strong> to <strong>Once</strong>, choose <strong>Run Now</strong>, and click <strong>Submit</strong>. Name the job <code>June Invoice Register Test</code>.</li>
+      </ol>
+      <figure>
+        <a href="publisher-burst-output.png" aria-label="Open the Oracle Publisher schedule output screenshot at full size"><img src="publisher-burst-output.png" loading="lazy" alt="Publisher Schedule Report Job Output tab showing the bursting definition checkbox checked above the Output and Destination sections"></a>
+        <figcaption>Oracle’s Schedule Report Job screenshot shows where to switch the job to bursting. Menu wording can vary by version. <a href="https://docs.oracle.com/cd/F42208_01/PDF/Installation/Third%20Party%20Software%20Installation/Oracle%20Analytics%20Publisher%20Web%20Service%20Reports.pdf#page=11">Oracle screenshot source, PDF page 11</a></figcaption>
+      </figure>
+      <p>Go to <strong>Report Job History</strong>, open <strong>June Invoice Register Test</strong>, and look under <strong>Output &amp; Delivery</strong>. Check both delivery statuses and open both PDFs. Verify that each attachment contains only the listed invoices.</p>
+      <div class="table-wrap">
+        <table>
+          <caption>Expected customer outputs</caption>
+          <thead><tr><th scope="col">Customer</th><th scope="col">Invoices in the PDF</th><th scope="col">Total</th></tr></thead>
+          <tbody><tr><th scope="row">C100</th><td>INV-1001 and INV-1002</td><td>$270.00</td></tr><tr><th scope="row">C200</th><td>INV-2001</td><td>$150.00</td></tr></tbody>
+        </table>
+      </div>
+      <p class="checkpoint"><strong>Checkpoint</strong> Two customer PDFs reconcile to the $420.00 Finance register. Each PDF contains only its customer’s invoices.</p>
+      <p class="references">Oracle documentation <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acubi/output-options.html">Set job output options</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acubi/define-schedule-job.html">Schedule a job once</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acubi/view-details-job-history.html">View job history details</a></p>
+      <label class="check" hidden><input type="checkbox" data-done="test"> Mark burst test complete</label>
+    </section>
+
+    <section id="troubleshoot" aria-labelledby="trouble-title">
+      <p class="eyebrow">Troubleshooting</p><h2 id="trouble-title">Find where the run stopped</h2>
+      <dl class="settings">
+        <div><dt>SQL data source is absent</dt><dd>Ask your Publisher administrator to verify access to the Oracle JDBC connection.</dd></div>
+        <div><dt>PDF says no invoice lines match</dt><dd>Run the model’s Data tab with the June dates and verify the XML group aliases.</dd></div>
+        <div><dt>Bursting checkbox is missing</dt><dd>Confirm <strong>Enable Bursting</strong> is selected on the saved report and the correct definition is selected.</dd></div>
+        <div><dt>A customer PDF is missing</dt><dd>Compare the customer ID in the generated XML with the delivery query’s <code>"KEY"</code>. Confirm the layout name matches and open the job’s status detail.</dd></div>
+        <div><dt>PDFs exist but email failed</dt><dd>Check <strong>Output &amp; Delivery</strong>, <code>PARAMETER1</code>, the configured sender in <code>PARAMETER3</code>, and the test inbox.</dd></div>
+      </dl>
+    </section>
+  </main>
+</div>
+<footer><span>Invoice register hands-on lab</span><a href="#top">Back to top ↑</a></footer>
+</body>
+</html>
