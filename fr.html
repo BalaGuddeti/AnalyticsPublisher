@@ -32,7 +32,7 @@
       <a href="./" lang="en" hreflang="en">English version</a>
       <p class="nav-heading">Sections de l’atelier</p>
       <a href="#overview">Avant de commencer</a>
-      <a href="#database">A. Créer les tables physiques</a>
+      <a href="#database">A. Préparer les tables de diffusion</a>
       <a href="#server">B. Configurer JDBC et SMTP</a>
       <a href="#data-model">1. Créer le modèle de données</a>
       <a href="#groups">2. Créer les groupes</a>
@@ -49,7 +49,7 @@
   <main>
     <section id="overview" aria-labelledby="overview-title">
       <p class="eyebrow">Avant de commencer</p><h2 id="overview-title">Télécharger les fichiers et vérifier les accès</h2>
-      <p>Utilisez un environnement de test Publisher et un schéma Oracle de laboratoire. Le propriétaire du schéma crée les tables. Un administrateur Publisher configure JDBC et la messagerie. Les factures de juin contiennent des données fictives.</p>
+      <p>Utilisez un environnement de test Publisher et la source JDBC SharedADW26ai. La requête du rapport définit les lignes fictives directement avec DUAL. Effectuez la configuration A avant le test de diffusion, qui lit les identifiants des clients dans le schéma de laboratoire.</p>
       <ul class="downloads">
         <li><a href="create-invoice-lab-tables.sql" download>Créer et alimenter les tables <small>SQL</small></a></li>
         <li><a href="invoice-lines.sql" download>Requête des lignes de facture <small>SQL</small></a></li>
@@ -60,11 +60,11 @@
       <p class="note">Les captures de l’atelier et de la documentation Oracle affichent les libellés anglais de Publisher. Certaines valeurs de configuration ont été masquées. Suivez les noms et paramètres indiqués dans les étapes.</p>
     </section>
     <section id="database" aria-labelledby="database-title">
-      <p class="eyebrow">Configuration A</p><h2 id="database-title">Créer les tables dans Oracle Database</h2>
+      <p class="eyebrow">Configuration A</p><h2 id="database-title">Préparer les tables Oracle pour la diffusion</h2>
       <ol>
         <li>Dans SQL Developer ou SQLcl, connectez-vous au schéma de laboratoire avec les droits et le quota nécessaires pour créer des tables.</li>
         <li>Exécutez une seule fois <a href="create-invoice-lab-tables.sql" download><code>create-invoice-lab-tables.sql</code></a>. Le script crée <code>PUB_LAB_CUSTOMERS</code>, <code>PUB_LAB_INVOICES</code> et <code>PUB_LAB_INVOICE_LINES</code>, ajoute les clés et valide l’insertion des lignes de juin.</li>
-        <li>Si le compte JDBC diffère du propriétaire, accordez-lui <code>SELECT</code> sur les trois tables à l’aide des exemples en fin de script. Dans les deux requêtes Publisher, qualifiez les tables avec le nom du propriétaire, par exemple <code>LAB_OWNER.PUB_LAB_CUSTOMERS</code>. Contrôlez l’accès en lançant la requête avec le compte JDBC.</li>
+        <li>Si le compte JDBC diffère du propriétaire, accordez-lui <code>SELECT</code> sur les trois tables à l’aide des exemples en fin de script. Dans la requête de diffusion, qualifiez la table des clients avec le nom du propriétaire, par exemple <code>LAB_OWNER.PUB_LAB_CUSTOMERS</code>. Contrôlez l’accès en lançant la requête avec le compte JDBC.</li>
       </ol>
       <p class="checkpoint"><strong>Vérification</strong> La dernière requête du script renvoie <code>LINE_COUNT = 4</code> et <code>REGISTER_TOTAL = 420</code>.</p>
     </section>
@@ -78,12 +78,12 @@
       <figure><a href="lab-wallet-upload.png"><img src="lab-wallet-upload.png" width="1360" height="345" loading="lazy" alt="Centre de chargement avec les commandes Browse, File Type et Upload."></a><figcaption>Dans Upload Center, choisissez JDBC Client Certificate avant de charger le portefeuille.</figcaption></figure>
       <h3>Créer ou modifier la source JDBC</h3>
       <ol>
-        <li>Dans <strong>Publisher Administration → JDBC Connection</strong>, ouvrez <code>SharedADW23ai</code> si elle existe. Pour la créer, cliquez sur <strong>Add Data Source</strong>. La procédure Oracle indique <strong>Oracle 12c</strong> comme type de pilote et <code>oracle.jdbc.OracleDriver</code> comme classe.</li>
+        <li>Dans <strong>Publisher Administration → JDBC Connection</strong>, ouvrez <code>SharedADW26ai</code> si elle existe. Pour la créer, cliquez sur <strong>Add Data Source</strong>. La procédure Oracle indique <strong>Oracle 12c</strong> comme type de pilote et <code>oracle.jdbc.OracleDriver</code> comme classe.</li>
         <li>Dans <strong>Connection String</strong>, ajoutez le descripteur mTLS complet <code>(DESCRIPTION=...)</code> de <code>tnsnames.ora</code> après <code>jdbc:oracle:thin:@</code>. Conservez le protocole <code>tcps</code>, l’hôte, le port, le nom du service et les paramètres de sécurité. Saisissez les identifiants du compte de laboratoire dans Publisher.</li>
         <li>Dans <strong>Client Certificate</strong>, sélectionnez le portefeuille chargé. Sous <strong>Security</strong>, ajoutez les rôles nécessaires à <strong>Allowed Roles</strong>. Cliquez sur <strong>Test Connection</strong>, puis sur <strong>Apply</strong> après un test réussi.</li>
         <li>Pour un point de terminaison privé, demandez aux administrateurs de vérifier le canal d’accès privé, la résolution DNS et l’accès réseau à l’écouteur de la base.</li>
       </ol>
-      <figure><a href="lab-jdbc-connection.png"><img src="lab-jdbc-connection.png" width="851" height="478" loading="lazy" alt="Formulaire JDBC avec Oracle 12c, la liste Client Certificate et le bouton Test Connection."></a><figcaption>La capture montre une source nommée SharedADW26ai. Sélectionnez la source JDBC et le portefeuille de votre environnement.</figcaption></figure>
+      <figure><a href="lab-jdbc-connection.png"><img src="lab-jdbc-connection.png" width="851" height="478" loading="lazy" alt="Formulaire JDBC avec Oracle 12c, la liste Client Certificate et le bouton Test Connection."></a><figcaption>La capture montre la source SharedADW26ai. Sélectionnez le portefeuille configuré pour cette source dans votre environnement.</figcaption></figure>
       <h3>Configurer le serveur SMTP de test</h3>
       <ol>
         <li>Dans <strong>Publisher Administration → Delivery → Email</strong>, ouvrez le serveur existant ou cliquez sur <strong>Add Server</strong>. Renseignez l’hôte et le port approuvés, le mode de chiffrement et les identifiants requis. Pour OCI Email Delivery, utilisez le point de terminaison et les identifiants SMTP du service configuré.</li>
@@ -98,8 +98,8 @@
       <p class="eyebrow">Étape 1</p><h2 id="data-title">Créer le modèle de données</h2>
       <ol>
         <li>Depuis l’accueil Oracle Analytics Cloud, ouvrez <strong>Page Menu → Open Classic Home → New → Data Model</strong> dans <strong>Published Reporting</strong>.</li>
-        <li>Dans l’éditeur, ouvrez <strong>Data Sets → Diagram → New Data Set → SQL Query</strong>. Nommez le jeu <code>Invoice Lines</code>, sélectionnez votre source JDBC du laboratoire et choisissez <strong>Standard SQL</strong>.</li>
-        <li>Collez <code>invoice-lines.sql</code> et cliquez sur <strong>OK</strong>. Acceptez la proposition de créer les paramètres si elle s’affiche.</li>
+        <li>Dans l’éditeur, ouvrez <strong>Data Sets → Diagram → New Data Set → SQL Query</strong>. Nommez le jeu <code>Invoice Lines</code>, sélectionnez <code>SharedADW26ai</code> et choisissez <strong>Standard SQL</strong>.</li>
+        <li>Collez <code>invoice-lines.sql</code> et cliquez sur <strong>OK</strong>. La requête définit quatre lignes de facture avec <code>DUAL</code> et applique les deux paramètres de date. Acceptez la proposition de créer les paramètres si elle s’affiche.</li>
         <li>Dans <strong>Parameters</strong>, donnez à <code>P_START_DATE</code> et <code>P_END_DATE</code> le type de données et le type de paramètre <strong>Date</strong>. Saisissez <code>yyyy-MM-dd</code> dans <strong>Date Format String</strong>.</li>
         <li>Enregistrez le modèle sous <strong>Monthly Invoice Register DM</strong>. Dans <strong>Data</strong>, entrez <code>2026-06-01</code> et <code>2026-07-01</code>, sélectionnez une limite d’au moins quatre lignes et cliquez sur <strong>View</strong>. La date de fin est exclue.</li>
       </ol>
@@ -143,7 +143,7 @@
     <section id="bursting" aria-labelledby="burst-title">
       <p class="eyebrow">Étape 4</p><h2 id="burst-title">Configurer le bursting par client</h2>
       <ol>
-        <li>Dans le modèle de données, ouvrez <strong>Bursting → Create Bursting</strong>. Saisissez <code>Invoice Register Email</code>, sélectionnez le type <strong>SQL Query</strong> et la même source JDBC.</li>
+        <li>Dans le modèle de données, ouvrez <strong>Bursting → Create Bursting</strong>. Saisissez <code>Invoice Register Email</code>, sélectionnez le type <strong>SQL Query</strong> et la source JDBC <code>SharedADW26ai</code>.</li>
         <li>Dans <strong>Split By</strong> et <strong>Deliver By</strong>, choisissez <code>CUSTOMER_ID</code> sous <code>G_CUSTOMER</code>. Le chemin attendu est <code>/DATA_DS/G_CUSTOMER/CUSTOMER_ID</code>. Laissez <strong>Enable Consolidated Output</strong> décoché.</li>
         <li>Collez <code>invoice-register-bursting.sql</code>. La requête lit les clés dans <code>PUB_LAB_CUSTOMERS</code>. Remplacez les deux adresses <code>example.invalid</code>. Indiquez la boîte de test dans <code>PARAMETER1</code> et l’expéditeur approuvé dans <code>PARAMETER3</code>. Conservez <code>Invoice Register</code> comme <code>TEMPLATE</code>, <code>pdf</code> comme format et <code>EMAIL</code> comme canal.</li>
         <li>Enregistrez le modèle. Modifiez ensuite le rapport dans <strong>Properties → General</strong>. Cochez <strong>Enable Bursting</strong>, sélectionnez <strong>Invoice Register Email</strong> et enregistrez.</li>

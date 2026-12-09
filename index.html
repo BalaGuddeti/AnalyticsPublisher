@@ -32,7 +32,7 @@
       <a href="fr.html" lang="fr" hreflang="fr">Version française</a>
       <p class="nav-heading">Lab sections</p>
       <a href="#overview">Before you begin</a>
-      <a href="#database">A. Create physical tables</a>
+      <a href="#database">A. Create tables for bursting</a>
       <a href="#server">B. Configure JDBC and email</a>
       <a href="#data-model">1. Create the data model</a>
       <a href="#groups">2. Build the groups</a>
@@ -50,7 +50,7 @@
     <section id="overview" aria-labelledby="overview-title">
       <p class="eyebrow">Before you begin</p>
       <h2 id="overview-title">Get the files and check access</h2>
-      <p>Use a Publisher sandbox and an Oracle lab schema. A database developer creates three physical tables, and a Publisher administrator configures JDBC and email. The tables hold synthetic June invoices.</p>
+      <p>Use a Publisher sandbox and the SharedADW26ai JDBC source. The report query defines its sample invoice rows inline with DUAL. Complete Setup A before the email burst, which reads customer keys from the lab schema.</p>
       <ul class="downloads">
         <li><a href="create-invoice-lab-tables.sql" download>Create and seed Oracle tables <small>SQL</small></a></li>
         <li><a href="invoice-lines.sql" download>Invoice lines <small>SQL</small></a></li>
@@ -62,11 +62,11 @@
     </section>
 
     <section id="database" aria-labelledby="database-title">
-      <p class="eyebrow">Setup A</p><h2 id="database-title">Create the physical tables in Oracle Database</h2>
+      <p class="eyebrow">Setup A</p><h2 id="database-title">Prepare the Oracle tables for bursting</h2>
       <ol>
         <li>In SQL Developer or SQLcl, connect to your Oracle sandbox as the owner of a lab schema with permission and quota to create tables.</li>
         <li>Run <a href="create-invoice-lab-tables.sql" download><code>create-invoice-lab-tables.sql</code></a> once. The script creates <code>PUB_LAB_CUSTOMERS</code>, <code>PUB_LAB_INVOICES</code>, and <code>PUB_LAB_INVOICE_LINES</code>, with primary and foreign keys. It inserts the June lab rows and commits them.</li>
-        <li>If the Publisher JDBC user differs from the owner, grant that user <code>SELECT</code> on all three tables using the examples at the end of the setup script. Prefix every table reference in both Publisher queries with the actual owner, such as <code>LAB_OWNER.PUB_LAB_CUSTOMERS</code>. Run the read checks as the JDBC user to confirm it can see the rows.</li>
+        <li>If the Publisher JDBC user differs from the owner, grant that user <code>SELECT</code> on all three tables using the examples at the end of the setup script. In the bursting query, qualify the customer table with the actual owner, such as <code>LAB_OWNER.PUB_LAB_CUSTOMERS</code>. Run the read checks as the JDBC user to confirm it can see the rows.</li>
       </ol>
       <p class="checkpoint"><strong>Checkpoint</strong> The setup script’s final query returns <code>LINE_COUNT = 4</code> and <code>REGISTER_TOTAL = 420</code>.</p>
     </section>
@@ -81,12 +81,12 @@
       <figure><a href="lab-wallet-upload.png"><img src="lab-wallet-upload.png" width="1360" height="345" loading="lazy" alt="Publisher Upload Center with Browse, File Type, and Upload controls."></a><figcaption>In Upload Center, use Browse and set File Type to JDBC Client Certificate before uploading the wallet.</figcaption></figure>
       <h3>Create or edit the Publisher JDBC connection</h3>
       <ol>
-        <li>Go to <strong>Publisher Administration → JDBC Connection</strong>. Reopen <code>SharedADW23ai</code> if it exists. Otherwise, click <strong>Add Data Source</strong> and use <code>SharedADW23ai</code> as the data source name. Oracle documents <strong>Oracle 12c</strong> as the Driver Type and <code>oracle.jdbc.OracleDriver</code> as the driver class for this connection.</li>
+        <li>Go to <strong>Publisher Administration → JDBC Connection</strong>. Reopen <code>SharedADW26ai</code> if it exists. Otherwise, click <strong>Add Data Source</strong> and use <code>SharedADW26ai</code> as the data source name. Oracle documents <strong>Oracle 12c</strong> as the Driver Type and <code>oracle.jdbc.OracleDriver</code> as the driver class for this connection.</li>
         <li>In <strong>Connection String</strong>, prefix the chosen mTLS service’s full <code>(DESCRIPTION=...)</code> from <code>tnsnames.ora</code> with <code>jdbc:oracle:thin:@</code>. Keep the wallet entry’s <code>tcps</code> protocol, host, port, service name and security settings. Enter the lab database username and password in Publisher.</li>
         <li>From <strong>Client Certificate</strong>, select the uploaded <code>cwallet.sso</code>. Under <strong>Security</strong>, add the required author or runner roles to <strong>Allowed Roles</strong>. Click <strong>Test Connection</strong>, then <strong>Apply</strong> after it succeeds.</li>
         <li>If the database uses a private endpoint, have the OAC and database administrators verify private access, DNS resolution, and listener reachability before retrying.</li>
       </ol>
-      <figure><a href="lab-jdbc-connection.png"><img src="lab-jdbc-connection.png" width="851" height="478" loading="lazy" alt="Publisher JDBC connection form with Oracle 12c, the client certificate selector, and Test Connection."></a><figcaption>The captured example is named SharedADW26ai. Select the JDBC source and wallet configured for your own lab.</figcaption></figure>
+      <figure><a href="lab-jdbc-connection.png"><img src="lab-jdbc-connection.png" width="851" height="478" loading="lazy" alt="Publisher JDBC connection form with Oracle 12c, the client certificate selector, and Test Connection."></a><figcaption>The capture shows SharedADW26ai. Select the wallet configured for that source in your lab.</figcaption></figure>
       <p class="note">Enter the wallet, database credentials, and tenant connection details in the sandbox. The downloadable files contain synthetic data and placeholder email addresses.</p>
       <h3>Configure email for the burst test</h3>
       <ol>
@@ -94,7 +94,7 @@
         <li>Under <strong>Access Control</strong>, allow the role that runs the lab. Click <strong>Test Connection</strong> and <strong>Apply</strong>. Use an approved sender in the bursting SQL and route both outputs to the same test inbox.</li>
       </ol>
       <figure><a href="lab-smtp-list.png"><img src="lab-smtp-list.png" width="1190" height="251" loading="lazy" alt="Publisher Delivery Email tab with the server table and Add Server button."></a><figcaption>Open Delivery → Email to select the configured server or add one.</figcaption></figure><figure><a href="lab-smtp-test.png"><img src="lab-smtp-test.png" width="2485" height="358" loading="lazy" alt="Publisher confirms the SMTP connection succeeded. Test Connection and Apply are visible."></a><figcaption>After Test Connection succeeds, use Apply to save the SMTP configuration.</figcaption></figure>
-      <p class="checkpoint"><strong>Checkpoint</strong> The JDBC test succeeds, <code>SharedADW23ai</code> appears in the Data Model Editor, and the SMTP connection test succeeds before you submit the burst.</p>
+      <p class="checkpoint"><strong>Checkpoint</strong> The JDBC test succeeds, <code>SharedADW26ai</code> appears in the Data Model Editor, and the SMTP connection test succeeds before you submit the burst.</p>
       <p class="references">Oracle documentation <a href="https://docs.oracle.com/en-us/iaas/autonomous-database-serverless/doc/connect-download-wallet.html">Download the wallet</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acabi/upload-manage-configuration-specific-files.html">Upload Center</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acsds/jdbc-connection-data-source.html">Secure JDBC setup</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acoci/private-access-channels.html">Private access</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acabi/add-e-mail-server.html">Email server setup</a></p>
     </section>
 
@@ -102,8 +102,8 @@
       <p class="eyebrow">Step 1</p><h2 id="data-title">Create the data model</h2>
       <ol>
         <li>From Oracle Analytics Cloud, open <strong>Page Menu → Open Classic Home</strong>. Select <strong>New → Data Model</strong> under <strong>Published Reporting</strong>.</li>
-        <li>In the Data Model Editor, open <strong>Data Sets → Diagram → New Data Set → SQL Query</strong>. Set <strong>Name</strong> to <code>Invoice Lines</code>, select <code>SharedADW23ai</code>, and choose <strong>Standard SQL</strong>.</li>
-        <li>Paste <code>invoice-lines.sql</code>. It joins the physical customer, invoice header, and invoice line tables. Click <strong>OK</strong>. Accept the prompt to create query bind parameters if it appears.</li>
+        <li>In the Data Model Editor, open <strong>Data Sets → Diagram → New Data Set → SQL Query</strong>. Set <strong>Name</strong> to <code>Invoice Lines</code>, select <code>SharedADW26ai</code>, and choose <strong>Standard SQL</strong>.</li>
+        <li>Paste <code>invoice-lines.sql</code>. It defines the four synthetic invoice lines inline using <code>DUAL</code> and applies the two date binds. Click <strong>OK</strong>. Accept the prompt to create query bind parameters if it appears.</li>
         <li>In the left pane, select <strong>Parameters</strong>. Create or edit <code>P_START_DATE</code> and <code>P_END_DATE</code>. For both, set <strong>Data Type</strong> and <strong>Parameter Type</strong> to <strong>Date</strong> and <strong>Date Format String</strong> to <code>yyyy-MM-dd</code>.</li>
         <li>Save as <strong>Monthly Invoice Register DM</strong>. On <strong>Data</strong>, set the dates to <code>2026-06-01</code> and <code>2026-07-01</code>, use a row limit of at least 4, and click <strong>View</strong>. July 1 is the exclusive end date.</li>
       </ol>
@@ -170,7 +170,7 @@
     <section id="bursting" aria-labelledby="burst-title">
       <p class="eyebrow">Step 4</p><h2 id="burst-title">Configure customer bursting</h2>
       <ol>
-        <li>Reopen the data model. In the left pane select <strong>Bursting → Create Bursting</strong>. Enter <code>Invoice Register Email</code>, choose <strong>SQL Query</strong>, and select <code>SharedADW23ai</code>.</li>
+        <li>Reopen the data model. In the left pane select <strong>Bursting → Create Bursting</strong>. Enter <code>Invoice Register Email</code>, choose <strong>SQL Query</strong>, and select <code>SharedADW26ai</code>.</li>
         <li>Choose <code>CUSTOMER_ID</code> beneath <code>G_CUSTOMER</code> for both <strong>Split By</strong> and <strong>Deliver By</strong>. The expected path is <code>/DATA_DS/G_CUSTOMER/CUSTOMER_ID</code>. Leave <strong>Enable Consolidated Output</strong> unchecked.</li>
         <li>Paste <code>invoice-register-bursting.sql</code>. It reads one delivery key per customer from <code>PUB_LAB_CUSTOMERS</code>. Replace the two <code>example.invalid</code> addresses. Set <code>PARAMETER1</code> to your test inbox and <code>PARAMETER3</code> to the configured sender. The query uses the exact layout name <code>Invoice Register</code>, <code>pdf</code> output, and <code>EMAIL</code> delivery. Save the model.</li>
         <li>Reopen the report for editing. Open <strong>Properties → General</strong>, select <strong>Enable Bursting</strong>, choose <strong>Invoice Register Email</strong>, and save.</li>
