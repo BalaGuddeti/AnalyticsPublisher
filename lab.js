@@ -4,6 +4,7 @@ const progressPanel = document.querySelector(".progress-panel");
 const status = document.querySelector("#status");
 const progress = document.querySelector("#progress");
 const checkboxes = Array.from(document.querySelectorAll("[data-done]"));
+const french = document.documentElement.lang === "fr";
 const storageKey = "publisher-invoice-lab-v1";
 
 let completed = new Set();
@@ -16,7 +17,9 @@ try {
 
 function updateProgress() {
   const count = checkboxes.filter(checkbox => checkbox.checked).length;
-  status.textContent = count + " of " + checkboxes.length + " steps complete";
+  status.textContent = french
+    ? count + (count > 1 ? " étapes terminées sur " : " étape terminée sur ") + checkboxes.length
+    : count + " of " + checkboxes.length + " steps complete";
   progress.value = count;
 }
 

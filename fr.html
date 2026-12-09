@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="description" content="Atelier pratique Oracle Analytics Publisher. Créez un registre des factures et envoyez un PDF par client avec le bursting.">
+<title>Atelier sur le registre des factures | Oracle Analytics Publisher</title>
+<link rel="alternate" hreflang="en" href="./">
+<link rel="alternate" hreflang="fr" href="fr.html">
+<link rel="stylesheet" href="lab.css">
+<script src="lab.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#overview">Aller à l’atelier</a>
+<header class="hero" id="top">
+  <div class="hero-inner">
+    <p class="eyebrow">Oracle Analytics Cloud Publisher</p>
+    <h1>Atelier pratique<br>Registre des factures</h1>
+    <p class="intro">Créez un PDF récapitulatif avec des sous-totaux par facture, puis générez et envoyez un PDF par client à partir du même rapport.</p>
+    <a class="start" href="#database">Commencer la configuration <span aria-hidden="true">↓</span></a>
+    <span class="duration">45 minutes, hors configuration</span>
+  </div>
+  <div class="hero-outcomes" aria-label="Totaux attendus dans les PDF">
+    <p>Totaux attendus dans les PDF</p>
+    <dl><div><dt>Registre complet</dt><dd>420,00 USD</dd></div><div><dt>Client C100</dt><dd>270,00 USD</dd></div><div><dt>Client C200</dt><dd>150,00 USD</dd></div></dl>
+  </div>
+</header>
+<div class="shell">
+  <aside>
+    <nav aria-label="Sections de l’atelier">
+      <a href="./" lang="en" hreflang="en">English version</a>
+      <p class="nav-heading">Sections de l’atelier</p>
+      <a href="#overview">Avant de commencer</a>
+      <a href="#database">A. Créer les tables physiques</a>
+      <a href="#server">B. Configurer JDBC et SMTP</a>
+      <a href="#data-model">1. Créer le modèle de données</a>
+      <a href="#groups">2. Créer les groupes</a>
+      <a href="#report">3. Charger et tester le modèle RTF</a>
+      <a href="#bursting">4. Configurer le bursting</a>
+      <a href="#test">5. Tester le bursting</a>
+      <a href="#troubleshoot">Dépannage</a>
+    </nav>
+    <div class="progress-panel" hidden>
+      <p id="status">0 étape terminée sur 5</p>
+      <progress id="progress" aria-labelledby="status" max="5" value="0"></progress>
+    </div>
+  </aside>
+  <main>
+    <section id="overview" aria-labelledby="overview-title">
+      <p class="eyebrow">Avant de commencer</p><h2 id="overview-title">Télécharger les fichiers et vérifier les accès</h2>
+      <p>Utilisez un environnement de test Publisher et un schéma Oracle de laboratoire. Le propriétaire du schéma crée les tables. Un administrateur Publisher configure JDBC et la messagerie. Les factures de juin contiennent des données fictives.</p>
+      <ul class="downloads">
+        <li><a href="create-invoice-lab-tables.sql" download>Créer et alimenter les tables <small>SQL</small></a></li>
+        <li><a href="invoice-lines.sql" download>Requête des lignes de facture <small>SQL</small></a></li>
+        <li><a href="invoice-register-bursting.sql" download>Requête de diffusion par client <small>SQL</small></a></li>
+        <li><a href="invoice-register-sample.xml" download>Données d’exemple <small>XML</small></a></li>
+        <li><a href="invoice-register.rtf" download>Modèle du registre <small>RTF</small></a></li>
+      </ul>
+      <p class="note">Les captures de l’atelier et de la documentation Oracle affichent les libellés anglais de Publisher. Certaines valeurs de configuration ont été masquées. Suivez les noms et paramètres indiqués dans les étapes.</p>
+    </section>
+    <section id="database" aria-labelledby="database-title">
+      <p class="eyebrow">Configuration A</p><h2 id="database-title">Créer les tables dans Oracle Database</h2>
+      <ol>
+        <li>Dans SQL Developer ou SQLcl, connectez-vous au schéma de laboratoire avec les droits et le quota nécessaires pour créer des tables.</li>
+        <li>Exécutez une seule fois <a href="create-invoice-lab-tables.sql" download><code>create-invoice-lab-tables.sql</code></a>. Le script crée <code>PUB_LAB_CUSTOMERS</code>, <code>PUB_LAB_INVOICES</code> et <code>PUB_LAB_INVOICE_LINES</code>, ajoute les clés et valide l’insertion des lignes de juin.</li>
+        <li>Si le compte JDBC diffère du propriétaire, accordez-lui <code>SELECT</code> sur les trois tables à l’aide des exemples en fin de script. Dans les deux requêtes Publisher, qualifiez les tables avec le nom du propriétaire, par exemple <code>LAB_OWNER.PUB_LAB_CUSTOMERS</code>. Contrôlez l’accès en lançant la requête avec le compte JDBC.</li>
+      </ol>
+      <p class="checkpoint"><strong>Vérification</strong> La dernière requête du script renvoie <code>LINE_COUNT = 4</code> et <code>REGISTER_TOTAL = 420</code>.</p>
+    </section>
+    <section id="server" aria-labelledby="server-title">
+      <p class="eyebrow">Configuration B</p><h2 id="server-title">Configurer la connexion JDBC et la messagerie</h2>
+      <h3>Charger le portefeuille d’Autonomous Database</h3>
+      <ol>
+        <li>Dans OCI, ouvrez <strong>Database Connection</strong> pour votre base Autonomous Database. Téléchargez le portefeuille client, extrayez <code>cwallet.sso</code> et repérez le service mTLS dans <code>tnsnames.ora</code>.</li>
+        <li>Dans <strong>Publisher Administration → System Maintenance → Upload Center</strong>, cliquez sur <strong>Browse</strong> et sélectionnez <code>cwallet.sso</code>. Choisissez <strong>JDBC Client Certificate</strong> comme <strong>File Type</strong>, puis cliquez sur <strong>Upload</strong>.</li>
+      </ol>
+      <figure><a href="lab-wallet-upload.png"><img src="lab-wallet-upload.png" width="1360" height="345" loading="lazy" alt="Centre de chargement avec les commandes Browse, File Type et Upload."></a><figcaption>Dans Upload Center, choisissez JDBC Client Certificate avant de charger le portefeuille.</figcaption></figure>
+      <h3>Créer ou modifier la source JDBC</h3>
+      <ol>
+        <li>Dans <strong>Publisher Administration → JDBC Connection</strong>, ouvrez <code>SharedADW23ai</code> si elle existe. Pour la créer, cliquez sur <strong>Add Data Source</strong>. La procédure Oracle indique <strong>Oracle 12c</strong> comme type de pilote et <code>oracle.jdbc.OracleDriver</code> comme classe.</li>
+        <li>Dans <strong>Connection String</strong>, ajoutez le descripteur mTLS complet <code>(DESCRIPTION=...)</code> de <code>tnsnames.ora</code> après <code>jdbc:oracle:thin:@</code>. Conservez le protocole <code>tcps</code>, l’hôte, le port, le nom du service et les paramètres de sécurité. Saisissez les identifiants du compte de laboratoire dans Publisher.</li>
+        <li>Dans <strong>Client Certificate</strong>, sélectionnez le portefeuille chargé. Sous <strong>Security</strong>, ajoutez les rôles nécessaires à <strong>Allowed Roles</strong>. Cliquez sur <strong>Test Connection</strong>, puis sur <strong>Apply</strong> après un test réussi.</li>
+        <li>Pour un point de terminaison privé, demandez aux administrateurs de vérifier le canal d’accès privé, la résolution DNS et l’accès réseau à l’écouteur de la base.</li>
+      </ol>
+      <figure><a href="lab-jdbc-connection.png"><img src="lab-jdbc-connection.png" width="851" height="478" loading="lazy" alt="Formulaire JDBC avec Oracle 12c, la liste Client Certificate et le bouton Test Connection."></a><figcaption>La capture montre une source nommée SharedADW26ai. Sélectionnez la source JDBC et le portefeuille de votre environnement.</figcaption></figure>
+      <h3>Configurer le serveur SMTP de test</h3>
+      <ol>
+        <li>Dans <strong>Publisher Administration → Delivery → Email</strong>, ouvrez le serveur existant ou cliquez sur <strong>Add Server</strong>. Renseignez l’hôte et le port approuvés, le mode de chiffrement et les identifiants requis. Pour OCI Email Delivery, utilisez le point de terminaison et les identifiants SMTP du service configuré.</li>
+        <li>Dans <strong>Access Control</strong>, autorisez le rôle qui exécutera l’atelier. Cliquez sur <strong>Test Connection</strong> et sur <strong>Apply</strong>. Utilisez un expéditeur approuvé dans la requête de bursting et dirigez les deux sorties vers la boîte de test.</li>
+      </ol>
+      <figure><a href="lab-smtp-list.png"><img src="lab-smtp-list.png" width="1190" height="251" loading="lazy" alt="Onglet Email de Delivery avec la liste des serveurs et le bouton Add Server."></a><figcaption>Dans Delivery → Email, ouvrez le serveur configuré ou ajoutez-en un.</figcaption></figure>
+      <figure><a href="lab-smtp-test.png"><img src="lab-smtp-test.png" width="2485" height="358" loading="lazy" alt="Publisher confirme la connexion SMTP. Les boutons Test Connection et Apply sont visibles."></a><figcaption>Quand Test Connection réussit, cliquez sur Apply pour enregistrer la configuration SMTP.</figcaption></figure>
+      <p class="checkpoint"><strong>Vérification</strong> Les tests JDBC et SMTP réussissent, et la source JDBC est disponible dans l’éditeur de modèles de données.</p>
+      <p class="references">Documentation Oracle <a href="https://docs.oracle.com/en-us/iaas/autonomous-database-serverless/doc/connect-download-wallet.html">Télécharger le portefeuille</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acabi/upload-manage-configuration-specific-files.html">Upload Center</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acsds/jdbc-connection-data-source.html">JDBC sécurisé</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acoci/private-access-channels.html">Accès privé</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acabi/add-e-mail-server.html">Serveur SMTP</a></p>
+    </section>
+    <section id="data-model" aria-labelledby="data-title">
+      <p class="eyebrow">Étape 1</p><h2 id="data-title">Créer le modèle de données</h2>
+      <ol>
+        <li>Depuis l’accueil Oracle Analytics Cloud, ouvrez <strong>Page Menu → Open Classic Home → New → Data Model</strong> dans <strong>Published Reporting</strong>.</li>
+        <li>Dans l’éditeur, ouvrez <strong>Data Sets → Diagram → New Data Set → SQL Query</strong>. Nommez le jeu <code>Invoice Lines</code>, sélectionnez votre source JDBC du laboratoire et choisissez <strong>Standard SQL</strong>.</li>
+        <li>Collez <code>invoice-lines.sql</code> et cliquez sur <strong>OK</strong>. Acceptez la proposition de créer les paramètres si elle s’affiche.</li>
+        <li>Dans <strong>Parameters</strong>, donnez à <code>P_START_DATE</code> et <code>P_END_DATE</code> le type de données et le type de paramètre <strong>Date</strong>. Saisissez <code>yyyy-MM-dd</code> dans <strong>Date Format String</strong>.</li>
+        <li>Enregistrez le modèle sous <strong>Monthly Invoice Register DM</strong>. Dans <strong>Data</strong>, entrez <code>2026-06-01</code> et <code>2026-07-01</code>, sélectionnez une limite d’au moins quatre lignes et cliquez sur <strong>View</strong>. La date de fin est exclue.</li>
+      </ol>
+      <p class="checkpoint"><strong>Vérification</strong> La requête renvoie quatre lignes de facture pour juin.</p>
+      <p class="references">Documentation Oracle <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acpmr/create-datasets-using-sql-queries.html">Jeux de données SQL</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acpmr/add-new-parameter.html">Paramètres de date</a></p>
+      <label class="check" hidden><input type="checkbox" data-done="model"> Marquer le modèle comme terminé</label>
+    </section>
+    <section id="groups" aria-labelledby="groups-title">
+      <p class="eyebrow">Étape 2</p><h2 id="groups-title">Créer les groupes client et facture</h2>
+      <ol>
+        <li>Dans <strong>Diagram</strong>, ouvrez le menu d’action de la ligne <code>CUSTOMER_ID</code> et choisissez <strong>Group by</strong>. Le groupe parent conserve la clé et le nouveau groupe enfant reçoit les autres champs.</li>
+        <li>Dans le groupe enfant, ouvrez le menu de <code>CUSTOMER_NAME</code> et choisissez <strong>Move → Move selected elements to Parent Group</strong>.</li>
+        <li>Dans ce même groupe enfant, ouvrez le menu de <code>INVOICE_ID</code> et choisissez <strong>Group by</strong>. Dans le nouveau groupe interne, remontez <code>INVOICE_DATE</code> vers son parent. Laissez les champs de détail <code>LINE_NO</code>, <code>ITEM_DESC</code> et <code>LINE_AMOUNT</code> dans le groupe interne.</li>
+      </ol>
+      <figure><a href="lab-invoice-group.png"><img src="lab-invoice-group.png" width="768" height="621" loading="lazy" alt="Modèle de l’atelier avec CUSTOMER_ID dans G_1 et le menu Group by ouvert sur INVOICE_ID dans G_2."></a><figcaption>Dans Diagram, choisissez Group by sur INVOICE_ID dans le sous-groupe du client.</figcaption></figure>
+      <p>Ouvrez <strong>Menu → Properties</strong> sur les en-têtes des groupes. Nommez-les <code>G_CUSTOMER</code>, <code>G_INVOICE</code> et <code>G_LINE</code>, du groupe externe vers le plus interne. Dans <strong>Structure</strong>, contrôlez la colonne <strong>XML Tag Name</strong> et la racine <code>DATA_DS</code>.</p>
+      <div class="tree"><p>Structure XML attendue</p><pre>DATA_DS
+  G_CUSTOMER
+    CUSTOMER_ID, CUSTOMER_NAME
+    G_INVOICE
+      INVOICE_ID, INVOICE_DATE
+      G_LINE
+        LINE_NO, ITEM_DESC, LINE_AMOUNT</pre></div>
+      <p>Exécutez le modèle dans <strong>Data</strong> avec les dates de juin. Dans <strong>Tree View</strong>, développez C100 et INV-1001. Cliquez sur <strong>Save As Sample Data</strong>, puis enregistrez le modèle.</p>
+      <p class="checkpoint"><strong>Vérification</strong> Deux clients, trois factures et quatre lignes. La facture INV-1001 contient deux lignes.</p>
+      <p class="references">Documentation Oracle <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acpmr/create-subgroups.html">Créer des sous-groupes</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acpmr/perform-group-level-functions.html">Propriétés des groupes</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acpmr/test-data-models-generate-sample-data.html">Tester le modèle et enregistrer les données d’exemple</a></p>
+      <label class="check" hidden><input type="checkbox" data-done="groups"> Marquer les groupes comme terminés</label>
+    </section>
+    <section id="report" aria-labelledby="report-title">
+      <p class="eyebrow">Étape 3</p><h2 id="report-title">Charger le modèle RTF et générer le registre</h2>
+      <ol>
+        <li>Depuis le modèle enregistré, cliquez sur <strong>Create Report</strong>. Utilisez ce modèle de données, puis sélectionnez <strong>Use Report Editor</strong>.</li>
+        <li>Ouvrez <strong>Add New Layout → Upload</strong>. Indiquez <code>Invoice Register</code> comme nom de mise en page, choisissez <code>invoice-register.rtf</code>, le type <strong>RTF</strong> et la langue <strong>English (United States)</strong>. La mise en page et les valeurs de la requête de diffusion utilisent cette langue dans les deux versions de l’atelier.</li>
+        <li>Cliquez sur <strong>Upload</strong> et enregistrez sous <strong>Monthly Invoice Register</strong>. Dans <strong>Report Viewer</strong>, appliquez les dates de juin et affichez ou exportez le PDF.</li>
+      </ol>
+      <figure><a href="invoice-register-preview.png"><img src="invoice-register-preview.png" width="666" height="640" loading="lazy" alt="Aperçu du PDF du registre complet avec les sous-totaux et le total de 420,00 USD."></a><figcaption>Aperçu du modèle RTF de l’atelier, généré avec les données d’exemple dans Publisher.</figcaption></figure>
+      <p class="checkpoint"><strong>Vérification</strong> Les sous-totaux par facture sont de 200,00, 70,00 et 150,00 USD. Le total du rapport est de 420,00 USD.</p>
+      <p class="references">Documentation Oracle <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acpmr/create-reports.html">Créer un rapport</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acpmr/add-layouts-report-definition.html">Charger une mise en page</a></p>
+      <label class="check" hidden><input type="checkbox" data-done="report"> Marquer la génération du rapport comme terminée</label>
+    </section>
+    <section id="bursting" aria-labelledby="burst-title">
+      <p class="eyebrow">Étape 4</p><h2 id="burst-title">Configurer le bursting par client</h2>
+      <ol>
+        <li>Dans le modèle de données, ouvrez <strong>Bursting → Create Bursting</strong>. Saisissez <code>Invoice Register Email</code>, sélectionnez le type <strong>SQL Query</strong> et la même source JDBC.</li>
+        <li>Dans <strong>Split By</strong> et <strong>Deliver By</strong>, choisissez <code>CUSTOMER_ID</code> sous <code>G_CUSTOMER</code>. Le chemin attendu est <code>/DATA_DS/G_CUSTOMER/CUSTOMER_ID</code>. Laissez <strong>Enable Consolidated Output</strong> décoché.</li>
+        <li>Collez <code>invoice-register-bursting.sql</code>. La requête lit les clés dans <code>PUB_LAB_CUSTOMERS</code>. Remplacez les deux adresses <code>example.invalid</code>. Indiquez la boîte de test dans <code>PARAMETER1</code> et l’expéditeur approuvé dans <code>PARAMETER3</code>. Conservez <code>Invoice Register</code> comme <code>TEMPLATE</code>, <code>pdf</code> comme format et <code>EMAIL</code> comme canal.</li>
+        <li>Enregistrez le modèle. Modifiez ensuite le rapport dans <strong>Properties → General</strong>. Cochez <strong>Enable Bursting</strong>, sélectionnez <strong>Invoice Register Email</strong> et enregistrez.</li>
+      </ol>
+      <dl class="settings">
+        <div><dt>Split By</dt><dd>Crée un PDF par identifiant client.</dd></div>
+        <div><dt>Deliver By</dt><dd>Associe l’identifiant client au champ <code>"KEY"</code> de la requête.</dd></div>
+        <div><dt>Pièce jointe</dt><dd><code>PARAMETER6 = 'true'</code></dd></div>
+        <div><dt>Conservation du PDF</dt><dd><code>SAVE_OUTPUT = 'true'</code></dd></div>
+      </dl>
+      <p class="references">Documentation Oracle <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acpmr/add-bursting-definition-your-data-model-sql-query.html">Définition de bursting</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acpmr/define-query-delivery-xml.html">Champs de diffusion</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acpmr/configure-report-properties.html">Propriétés du rapport</a></p>
+      <label class="check" hidden><input type="checkbox" data-done="burst"> Marquer la configuration du bursting comme terminée</label>
+    </section>
+    <section id="test" aria-labelledby="test-title">
+      <p class="eyebrow">Étape 5</p><h2 id="test-title">Lancer un test et contrôler les deux PDF</h2>
+      <ol>
+        <li>Dans le rapport, ouvrez <strong>Actions → Schedule</strong>. Dans <strong>General</strong>, indiquez les dates <code>2026-06-01</code> et <code>2026-07-01</code>.</li>
+        <li>Sous <strong>Output</strong>, sélectionnez <strong>Use Bursting Definition to Determine Output and Delivery Destination</strong>.</li>
+        <li>Dans <strong>Schedule</strong>, choisissez <strong>Once → Run Now</strong>, puis cliquez sur <strong>Submit</strong>. Nommez la tâche <code>June Invoice Register Test</code>.</li>
+      </ol>
+      <figure><a href="publisher-burst-output.png"><img src="publisher-burst-output.png" width="859" height="320" loading="lazy" alt="Onglet Output de Schedule Report Job avec l’option de bursting cochée."></a><figcaption>La capture Oracle montre où activer le bursting pour la tâche. <a href="https://docs.oracle.com/cd/F42208_01/PDF/Installation/Third%20Party%20Software%20Installation/Oracle%20Analytics%20Publisher%20Web%20Service%20Reports.pdf#page=11">Source Oracle, page 11 du PDF</a></figcaption></figure>
+      <p>Dans <strong>Report Job History</strong>, ouvrez la tâche et consultez <strong>Output &amp; Delivery</strong>. Vérifiez l’état des deux envois. Ouvrez les pièces jointes et contrôlez les factures de chaque client.</p>
+      <div class="table-wrap"><table><caption>PDF attendus</caption><thead><tr><th scope="col">Client</th><th scope="col">Factures</th><th scope="col">Total</th></tr></thead><tbody><tr><th scope="row">C100</th><td>INV-1001 et INV-1002</td><td>270,00 USD</td></tr><tr><th scope="row">C200</th><td>INV-2001</td><td>150,00 USD</td></tr></tbody></table></div>
+      <p class="checkpoint"><strong>Vérification</strong> Les deux PDF contiennent uniquement les factures du client concerné. Leurs totaux s’additionnent à 420,00 USD.</p>
+      <p class="references">Documentation Oracle <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acubi/output-options.html">Options de sortie</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acubi/define-schedule-job.html">Planification</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acubi/view-details-job-history.html">Historique des tâches</a></p>
+      <label class="check" hidden><input type="checkbox" data-done="test"> Marquer le test de diffusion comme terminé</label>
+    </section>
+    <section id="troubleshoot" aria-labelledby="trouble-title">
+      <p class="eyebrow">Dépannage</p><h2 id="trouble-title">Identifier le point de blocage</h2>
+      <dl class="settings">
+        <div><dt>Le test JDBC échoue</dt><dd>Vérifiez le portefeuille, le descripteur TCPS et l’accès réseau à l’écouteur.</dd></div>
+        <div><dt>Source ou tables absentes</dt><dd>Contrôlez les rôles autorisés, les droits <code>SELECT</code> et le propriétaire indiqué dans les requêtes.</dd></div>
+        <div><dt>Aucune ligne dans le PDF</dt><dd>Relancez le modèle dans <strong>Data</strong> avec les dates de juin et vérifiez les noms des groupes XML.</dd></div>
+        <div><dt>Option de bursting absente</dt><dd>Vérifiez que le rapport enregistré a une définition active sous <strong>Enable Bursting</strong>.</dd></div>
+        <div><dt>Un PDF client manque</dt><dd>Comparez <code>CUSTOMER_ID</code> et <code>"KEY"</code>, vérifiez le nom de la mise en page et ouvrez le détail de la tâche.</dd></div>
+        <div><dt>PDF présents, envoi en échec</dt><dd>Vérifiez <strong>Output &amp; Delivery</strong>, l’adresse dans <code>PARAMETER1</code> et l’expéditeur configuré dans <code>PARAMETER3</code>.</dd></div>
+      </dl>
+    </section>
+  </main>
+</div>
+<footer><span>Atelier pratique sur le registre des factures</span><a href="#top">Retour en haut ↑</a></footer>
+</body>
+</html>

@@ -6,6 +6,8 @@
 <meta name="color-scheme" content="light">
 <meta name="description" content="A 45-minute Oracle Analytics Cloud Publisher lab. Build a grouped invoice register, render an RTF report, and deliver two PDFs with bursting.">
 <title>Invoice Register Lab | Oracle Analytics Publisher</title>
+<link rel="alternate" hreflang="en" href="./">
+<link rel="alternate" hreflang="fr" href="fr.html">
 <link rel="stylesheet" href="lab.css">
 <script src="lab.js" defer></script>
 </head>
@@ -27,6 +29,7 @@
 <div class="shell">
   <aside>
     <nav aria-label="Lab sections">
+      <a href="fr.html" lang="fr" hreflang="fr">Version française</a>
       <p class="nav-heading">Lab sections</p>
       <a href="#overview">Before you begin</a>
       <a href="#database">A. Create physical tables</a>
@@ -55,7 +58,7 @@
         <li><a href="invoice-register-sample.xml" download>Sample report data <small>XML</small></a></li>
         <li><a href="invoice-register.rtf" download>Invoice register layout <small>RTF</small></a></li>
       </ul>
-      <p class="note">The Publisher screenshots come from Oracle’s public documentation. They use Oracle’s example data, so follow the field names and settings listed in each lab step.</p>
+      <p class="note">The guide includes screenshots from the lab and Oracle’s public documentation. Some configuration values are masked. Follow the field names and settings listed in each step.</p>
     </section>
 
     <section id="database" aria-labelledby="database-title">
@@ -75,6 +78,7 @@
         <li>In the OCI Autonomous Database console, open your database’s <strong>Database Connection</strong> page and download its client credentials wallet. Extract <code>cwallet.sso</code> and locate the chosen mTLS service entry in <code>tnsnames.ora</code>.</li>
         <li>In <strong>Publisher Administration → System Maintenance → Upload Center</strong>, click <strong>Browse</strong> and select <code>cwallet.sso</code>. Set <strong>File Type</strong> to <strong>JDBC Client Certificate</strong>, then click <strong>Upload</strong>.</li>
       </ol>
+      <figure><a href="lab-wallet-upload.png"><img src="lab-wallet-upload.png" width="1360" height="345" loading="lazy" alt="Publisher Upload Center with Browse, File Type, and Upload controls."></a><figcaption>In Upload Center, use Browse and set File Type to JDBC Client Certificate before uploading the wallet.</figcaption></figure>
       <h3>Create or edit the Publisher JDBC connection</h3>
       <ol>
         <li>Go to <strong>Publisher Administration → JDBC Connection</strong>. Reopen <code>SharedADW23ai</code> if it exists. Otherwise, click <strong>Add Data Source</strong> and use <code>SharedADW23ai</code> as the data source name. Oracle documents <strong>Oracle 12c</strong> as the Driver Type and <code>oracle.jdbc.OracleDriver</code> as the driver class for this connection.</li>
@@ -82,12 +86,14 @@
         <li>From <strong>Client Certificate</strong>, select the uploaded <code>cwallet.sso</code>. Under <strong>Security</strong>, add the required author or runner roles to <strong>Allowed Roles</strong>. Click <strong>Test Connection</strong>, then <strong>Apply</strong> after it succeeds.</li>
         <li>If the database uses a private endpoint, have the OAC and database administrators verify private access, DNS resolution, and listener reachability before retrying.</li>
       </ol>
+      <figure><a href="lab-jdbc-connection.png"><img src="lab-jdbc-connection.png" width="851" height="478" loading="lazy" alt="Publisher JDBC connection form with Oracle 12c, the client certificate selector, and Test Connection."></a><figcaption>The captured example is named SharedADW26ai. Select the JDBC source and wallet configured for your own lab.</figcaption></figure>
       <p class="note">Enter the wallet, database credentials, and tenant connection details in the sandbox. The downloadable files contain synthetic data and placeholder email addresses.</p>
       <h3>Configure email for the burst test</h3>
       <ol>
         <li>In <strong>Publisher Administration → Delivery → Email</strong>, open the existing email server or choose <strong>Add Server</strong>. Enter the approved SMTP host, port, secure connection method, and SMTP credentials as required. For OCI Email Delivery, use the SMTP endpoint and credentials from the configured service.</li>
         <li>Under <strong>Access Control</strong>, allow the role that runs the lab. Click <strong>Test Connection</strong> and <strong>Apply</strong>. Use an approved sender in the bursting SQL and route both outputs to the same test inbox.</li>
       </ol>
+      <figure><a href="lab-smtp-list.png"><img src="lab-smtp-list.png" width="1190" height="251" loading="lazy" alt="Publisher Delivery Email tab with the server table and Add Server button."></a><figcaption>Open Delivery → Email to select the configured server or add one.</figcaption></figure><figure><a href="lab-smtp-test.png"><img src="lab-smtp-test.png" width="2485" height="358" loading="lazy" alt="Publisher confirms the SMTP connection succeeded. Test Connection and Apply are visible."></a><figcaption>After Test Connection succeeds, use Apply to save the SMTP configuration.</figcaption></figure>
       <p class="checkpoint"><strong>Checkpoint</strong> The JDBC test succeeds, <code>SharedADW23ai</code> appears in the Data Model Editor, and the SMTP connection test succeeds before you submit the burst.</p>
       <p class="references">Oracle documentation <a href="https://docs.oracle.com/en-us/iaas/autonomous-database-serverless/doc/connect-download-wallet.html">Download the wallet</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acabi/upload-manage-configuration-specific-files.html">Upload Center</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acsds/jdbc-connection-data-source.html">Secure JDBC setup</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acoci/private-access-channels.html">Private access</a> · <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acabi/add-e-mail-server.html">Email server setup</a></p>
     </section>
@@ -123,6 +129,7 @@
         <li>In the innermost child, move <code>INVOICE_DATE</code> to its parent. Keep <code>LINE_NO</code>, <code>ITEM_DESC</code>, and numeric <code>LINE_AMOUNT</code> in the innermost group.</li>
         <li>Open <strong>Menu → Properties</strong> on each <em>group header</em>. Set <strong>Group Name</strong> to <code>G_CUSTOMER</code>, <code>G_INVOICE</code>, and <code>G_LINE</code> from outermost to innermost. In <strong>Structure</strong>, verify the <strong>XML Tag Name</strong> column and check that the root is <code>DATA_DS</code>.</li>
       </ol>
+      <figure><a href="lab-invoice-group.png"><img src="lab-invoice-group.png" width="768" height="621" loading="lazy" alt="Invoice lab data model showing CUSTOMER_ID in G_1 and the Group by menu open on INVOICE_ID in G_2."></a><figcaption>In the lab’s Diagram, open Group by on INVOICE_ID inside the customer’s child group.</figcaption></figure>
       <figure>
         <a href="publisher-group-result.png" aria-label="Open the Oracle Publisher nested group screenshot at full size"><img src="publisher-group-result.png" loading="lazy" alt="Oracle Publisher Diagram and structure showing an outer group and its nested detail group"></a>
         <figcaption>Oracle’s example shows what the diagram looks like after one group break. Apply the operation twice for customer, invoice, and line. <a href="https://docs.oracle.com/en/cloud/paas/analytics-cloud/acpmr/create-subgroups.html">Oracle Help Center screenshot source</a></figcaption>
